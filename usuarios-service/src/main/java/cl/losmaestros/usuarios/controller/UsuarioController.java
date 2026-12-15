@@ -56,12 +56,12 @@ public class UsuarioController {
     @PutMapping("/me")
     @SecurityRequirement(name = "bearerAuth")
     @Operation(summary = "Actualizar mi perfil",
-            description = "Si se cambia el correo, el token actual deja de servir y hay que iniciar sesión de nuevo.")
+            description = "Permite cambiar nombre, apellidos, teléfono, región, comuna y dirección. "
+                    + "El RUN y el correo no se modifican desde este endpoint.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Perfil actualizado"),
             @ApiResponse(responseCode = "400", description = "Datos inválidos"),
-            @ApiResponse(responseCode = "401", description = "Sin sesión"),
-            @ApiResponse(responseCode = "409", description = "El correo ya está en uso")
+            @ApiResponse(responseCode = "401", description = "Sin sesión")
     })
     public UsuarioResponse actualizarMiPerfil(@AuthenticationPrincipal UsuarioAutenticado usuario,
                                               @Valid @RequestBody PerfilRequest req) {

@@ -76,26 +76,19 @@ public class UsuarioService {
     /** Si cambia el correo, también se cambia en auth-service y el usuario debe volver a iniciar sesión. */
     @Transactional
     public UsuarioResponse actualizarPerfil(String correoSesion, PerfilRequest req) {
+        // El usuario puede cambiar todos sus datos personales excepto el RUN y el correo,
+        // que se mantienen como están en la base de datos.
         Usuario usuario = buscarPorCorreo(correoSesion);
-        String correoNuevo = req.correo().trim().toLowerCase();
-
-        validarCorreoDisponible(correoNuevo, usuario.getId());
         validarTelefono(req.telefono(), "Ingresa un teléfono válido.");
         validarUbicacion(req.region(), req.comuna());
 
-        String correoAnterior = usuario.getCorreo();
         usuario.setNombre(req.nombre().trim());
         usuario.setApellidos(req.apellidos().trim());
-        usuario.setCorreo(correoNuevo);
         usuario.setTelefono(req.telefono().trim());
         usuario.setRegion(req.region());
         usuario.setComuna(req.comuna());
         usuario.setDireccion(req.direccion().trim());
         repositorio.saveAndFlush(usuario);
-
-        if (!correoAnterior.equalsIgnoreCase(correoNuevo)) {
-            authClient.cambiarCorreo(correoAnterior, correoNuevo);
-        }
         return UsuarioResponse.de(usuario);
     }
 
