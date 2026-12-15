@@ -9,9 +9,11 @@ type ContactPageProps = {
   message: string
   onChange: (next: ContactForm) => void
   onSubmit: (event: React.FormEvent<HTMLFormElement>) => void
+  // true con sesión iniciada: nombre y correo vienen del perfil y quedan solo de lectura
+  datosDesdePerfil?: boolean
 }
 
-export function ContactPage({ form, message, onChange, onSubmit }: ContactPageProps) {
+export function ContactPage({ form, message, onChange, onSubmit, datosDesdePerfil = false }: ContactPageProps) {
   return (
     <section className="section-block contact-layout">
       <div className="contact-card">
@@ -19,14 +21,36 @@ export function ContactPage({ form, message, onChange, onSubmit }: ContactPagePr
           <p className="eyebrow">Contacto</p>
           <h2>Escríbenos</h2>
         </div>
-        <form onSubmit={onSubmit} className="form-box">
+        <form onSubmit={onSubmit} className="form-box" noValidate>
+          {datosDesdePerfil && (
+            <p className="form-hint">Completamos tu nombre y correo con los datos de tu perfil. Para cambiarlos, edítalos en Mi perfil.</p>
+          )}
           <label>
             Nombre
-            <input value={form.nombre} onChange={(e) => onChange({ ...form, nombre: e.target.value })} />
+            <input
+              name="nombre"
+              autoComplete="name"
+              maxLength={100}
+              required
+              readOnly={datosDesdePerfil}
+              className={datosDesdePerfil ? 'input-solo-lectura' : undefined}
+              value={form.nombre}
+              onChange={(e) => onChange({ ...form, nombre: e.target.value })}
+            />
           </label>
           <label>
             Correo
-            <input value={form.correo} onChange={(e) => onChange({ ...form, correo: e.target.value })} />
+            <input
+              type="email"
+              name="correo"
+              autoComplete="email"
+              maxLength={100}
+              required
+              readOnly={datosDesdePerfil}
+              className={datosDesdePerfil ? 'input-solo-lectura' : undefined}
+              value={form.correo}
+              onChange={(e) => onChange({ ...form, correo: e.target.value })}
+            />
           </label>
           <label>
             Mensaje

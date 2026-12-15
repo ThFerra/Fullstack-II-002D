@@ -19,6 +19,8 @@ import {
   usuariosApi,
   type CarritoApi,
   type CategoriaApi,
+  type ConsultaApi,
+  type EstadoConsulta,
   type RegionApi,
   type UsuarioApi,
 } from './api/services'
@@ -87,10 +89,10 @@ async function obtenerCatalogo(): Promise<ProductoVista[]> {
   }))
 }
 
+// Datos que el usuario puede editar en "Mi perfil" (todo menos el RUN y el correo).
 const aFormularioPerfil = (perfil: UsuarioApi) => ({
   nombre: perfil.nombre,
   apellidos: perfil.apellidos ?? '',
-  correo: perfil.correo,
   telefono: perfil.telefono ?? '',
   region: perfil.region ?? '',
   comuna: perfil.comuna ?? '',
@@ -121,23 +123,23 @@ function App() {
   const [cart, setCart] = useState<CarritoApi | null>(null)
   const [cartMessage, setCartMessage] = useState('')
   const [users, setUsers] = useState<UsuarioApi[]>([])
+  const [consultas, setConsultas] = useState<ConsultaApi[]>([])
+  const [consultasCargando, setConsultasCargando] = useState(false)
+  const [consultasError, setConsultasError] = useState('')
 
   // ---------- Formularios ----------
   const [loginForm, setLoginForm] = useState({ correo: '', password: '' })
   const [loginMessage, setLoginMessage] = useState('')
-  const [contactForm, setContactForm] = useState({ nombre: '', correo: '', mensaje: '' })
+  // Borrador del formulario de contacto. Nombre y correo solo se guardan si el usuario los cambia;
+  // si no, se muestran los de su perfil (ver contactForm más abajo).
+  const [contactDraft, setContactDraft] = useState<{ cuenta: string | null; nombre?: string; correo?: string; mensaje: string }>({
+    cuenta: null,
+    mensaje: '',
+  })
   const [contactMessage, setContactMessage] = useState('')
   const [registerForm, setRegisterForm] = useState(formularioRegistroVacio)
   const [registerMessage, setRegisterMessage] = useState('')
-  const [profileForm, setProfileForm] = useState({
-    nombre: '',
-    apellidos: '',
-    correo: '',
-    telefono: '',
-    region: '',
-    comuna: '',
-    direccion: '',
-  })
+  const [profileForm, setProfileForm] = useState({ nombre: '', apellidos: '', telefono: '', region: '', comuna: '', direccion: '' })
   const [profileMessage, setProfileMessage] = useState('')
   const [adminMessage, setAdminMessage] = useState('')
   const [adminProductForm, setAdminProductForm] = useState(formularioProductoVacio)
@@ -203,6 +205,29 @@ function App() {
   const perfilActual = sesion && perfil?.correo === sesion.correo ? perfil : null
   const carritoActual = sesion && cart?.usuario === sesion.correo ? cart : null
 
+  // Formulario de contacto: con sesión iniciada, nombre y correo vienen SIEMPRE del perfil y no se pueden
+  // modificar (así cada comentario queda asociado a la cuenta real). Sin sesión, el visitante los escribe.
+  // Si cambia la cuenta (login, logout u otra cuenta), el borrador anterior se descarta.
+  const cuentaActual = sesion?.correo ?? null
+  const datosContactoPerfil = perfilActual
+    ? { nombre: [perfilActual.nombre, perfilActual.apellidos].filter(Boolean).join(' '), correo: perfilActual.correo }
+    : { nombre: '', correo: sesion?.correo ?? '' }
+  const borradorVigente = contactDraft.cuenta === cuentaActual ? contactDraft : { cuenta: cuentaActual, mensaje: '' }
+  const contactoBloqueado = Boolean(perfilActual)
+  const contactForm = {
+    nombre: contactoBloqueado ? datosContactoPerfil.nombre : (borradorVigente.nombre ?? datosContactoPerfil.nombre),
+    correo: contactoBloqueado ? datosContactoPerfil.correo : (borradorVigente.correo ?? datosContactoPerfil.correo),
+    mensaje: borradorVigente.mensaje,
+  }
+  const actualizarContacto = (next: { nombre: string; correo: string; mensaje: string }) =>
+    setContactDraft({
+      cuenta: cuentaActual,
+      // Con sesión solo se guarda el mensaje: nombre y correo no se pueden cambiar.
+      nombre: contactoBloqueado ? undefined : next.nombre,
+      correo: contactoBloqueado ? undefined : next.correo,
+      mensaje: next.mensaje,
+    })
+
   const cargarDatosAdmin = useCallback(async () => {
     try {
       const [listaUsuarios, listaCategorias] = await Promise.all([usuariosApi.listar(), productosApi.categorias()])
@@ -212,6 +237,57 @@ function App() {
       setAdminMessage(mensajeDeError(error))
     }
   }, [])
+
+  // Comentarios del formulario de contacto (contacto-service, solo ADMIN).
+  // Se cargan aparte: si contacto-service está caído, el resto del panel sigue funcionando.
+  const cargarConsultas = useCallback(async () => {
+    setConsultasCargando(true)
+    try {
+      setConsultas(await contactoApi.listar())
+      setConsultasError('')
+    } catch (error) {
+      setConsultasError(`No se pudieron cargar los comentarios. ${mensajeDeError(error)}`)
+    } finally {
+      setConsultasCargando(false)
+    }
+  }, [])
+
+  const reemplazarConsulta = (actualizada: ConsultaApi) =>
+    setConsultas((lista) => lista.map((c) => (c.id === actualizada.id ? actualizada : c)))
+
+  const responderConsulta = async (consulta: ConsultaApi, respuesta: string) => {
+    try {
+      reemplazarConsulta(await contactoApi.responder(consulta.id, respuesta))
+      setAdminMessage(`Respuesta enviada a ${consulta.correo}.`)
+      return true
+    } catch (error) {
+      setAdminMessage(mensajeDeError(error))
+      return false
+    }
+  }
+
+  const cambiarEstadoConsulta = async (consulta: ConsultaApi, estado: EstadoConsulta) => {
+    try {
+      reemplazarConsulta(await contactoApi.cambiarEstado(consulta.id, estado))
+      setAdminMessage(estado === 'ARCHIVADA' ? 'Comentario archivado.' : 'Comentario reabierto.')
+      return true
+    } catch (error) {
+      setAdminMessage(mensajeDeError(error))
+      return false
+    }
+  }
+
+  const eliminarConsulta = async (consulta: ConsultaApi) => {
+    try {
+      await contactoApi.eliminar(consulta.id)
+      setConsultas((lista) => lista.filter((c) => c.id !== consulta.id))
+      setAdminMessage(`Comentario de ${consulta.nombre} eliminado.`)
+      return true
+    } catch (error) {
+      setAdminMessage(mensajeDeError(error))
+      return false
+    }
+  }
 
   const selectedProduct = products.find((product) => product.id === selectedProductId) ?? null
 
@@ -223,6 +299,7 @@ function App() {
   const abrirPanelAdmin = () => {
     openView('admin')
     void cargarDatosAdmin()
+    void cargarConsultas()
   }
 
   // ---------- Carrito (carrito-service, requiere sesión) ----------
@@ -331,7 +408,8 @@ function App() {
       const respuesta = await contactoApi.enviar({ nombre, correo, mensaje })
       registrarActividad('Envió una consulta de contacto')
       setContactMessage(respuesta.mensaje)
-      setContactForm({ nombre: '', correo: '', mensaje: '' })
+      // Se limpia el mensaje; con sesión, nombre y correo vuelven a los del perfil.
+      setContactDraft({ cuenta: cuentaActual, mensaje: '' })
     } catch (error) {
       setContactMessage(mensajeDeError(error))
     }
@@ -414,13 +492,9 @@ function App() {
     event.preventDefault()
     if (!perfilActual) return
 
-    const correo = profileForm.correo.trim().toLowerCase()
+    // Se validan y envían los datos editables. El RUN y el correo no se envían: no se pueden cambiar.
     if (!profileForm.nombre.trim() || !profileForm.apellidos.trim()) {
       setProfileMessage('El nombre y los apellidos son obligatorios.')
-      return
-    }
-    if (!validarEmail(correo) || correo.length > 100) {
-      setProfileMessage('Ingresa un correo válido.')
       return
     }
     if (profileForm.telefono.replace(/\D/g, '').length < 8) {
@@ -436,21 +510,12 @@ function App() {
       const actualizado = await usuariosApi.actualizarMiPerfil({
         nombre: profileForm.nombre.trim(),
         apellidos: profileForm.apellidos.trim(),
-        correo,
         telefono: profileForm.telefono.trim(),
         region: profileForm.region,
         comuna: profileForm.comuna,
         direccion: profileForm.direccion.trim(),
       })
       registrarActividad('Actualizó sus datos personales')
-
-      if (actualizado.correo !== perfilActual.correo) {
-        // El token pertenece al correo anterior: hay que iniciar sesión con el nuevo.
-        sesionStore.limpiar()
-        setLoginMessage('Actualizaste tu correo. Inicia sesión nuevamente con el correo nuevo.')
-        setActiveView('login')
-        return
-      }
       setPerfil(actualizado)
       setProfileForm(aFormularioPerfil(actualizado))
       setProfileMessage('Tus datos se actualizaron correctamente.')
@@ -666,7 +731,8 @@ function App() {
     <ContactPage
       form={contactForm}
       message={contactMessage}
-      onChange={(next) => setContactForm(next)}
+      onChange={actualizarContacto}
+      datosDesdePerfil={contactoBloqueado}
       onSubmit={(event) => void handleContactSubmit(event)}
     />
   )
@@ -756,6 +822,15 @@ function App() {
         onCancelUserEdit={() => {
           setUserEditingId(null)
           setAdminUserForm(formularioUsuarioVacio)
+        }}
+        comentarios={{
+          consultas,
+          cargando: consultasCargando,
+          error: consultasError,
+          onRecargar: () => void cargarConsultas(),
+          onResponder: responderConsulta,
+          onCambiarEstado: cambiarEstadoConsulta,
+          onEliminar: eliminarConsulta,
         }}
       />
     )

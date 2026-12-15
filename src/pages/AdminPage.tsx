@@ -1,5 +1,7 @@
 // Panel administrador. Solo se muestra a usuarios con rol ADMIN (lo controla App.tsx).
 // Todas las acciones llaman a la API con el token del administrador.
+import type { ComponentProps } from 'react'
+import { ComentariosAdmin } from '../components/organisms/ComentariosAdmin'
 
 type ProductAdmin = {
   id: number
@@ -59,6 +61,8 @@ type AdminPageProps = {
   onEditUser: (user: UserAdmin) => void
   onDeleteUser: (user: UserAdmin) => void
   onCancelUserEdit: () => void
+  // Bandeja de comentarios del formulario de contacto
+  comentarios: ComponentProps<typeof ComentariosAdmin>
 }
 
 const formatPrice = (value: number) => `$${value.toLocaleString('es-CL')}`
@@ -84,6 +88,7 @@ export function AdminPage({
   onEditUser,
   onDeleteUser,
   onCancelUserEdit,
+  comentarios,
 }: AdminPageProps) {
   return (
     <section className="section-block admin-layout">
@@ -210,6 +215,8 @@ export function AdminPage({
             </div>
           </div>
         </div>
+
+        <ComentariosAdmin {...comentarios} />
       </div>
     </section>
   )

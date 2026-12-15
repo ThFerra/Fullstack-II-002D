@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { cleanup, fireEvent, screen } from "@testing-library/react";
 
-import { escribir, irA, prepararBackend, renderApp } from "./helpers";
+import { escribir, iniciarSesion, irA, prepararBackend, renderApp } from "./helpers";
 import type { Llamada } from "./backendFalso";
 
 let llamadas: Llamada[];
@@ -66,4 +66,35 @@ test("un envío válido llega a la API, muestra su respuesta y limpia los campos
     const envio = llamadas.find((l) => l.method === "POST" && l.ruta === "/api/contacto");
     expect(envio?.body).toEqual({ nombre: "Pedro Soto", correo: "pedro@correo.cl", mensaje: "Hola, ¿tienen cemento?" });
     expect(campos().nombre.value).toBe("");
+});
+
+// 23
+test("con sesión iniciada, nombre y correo vienen del perfil, no se pueden modificar y se mantienen después de enviar", async () => {
+    cleanup();
+    llamadas = prepararBackend().llamadas;
+    renderApp();
+    iniciarSesion("cliente@losmaestros.cl", "Cliente123");
+    await screen.findByRole("heading", { name: "Hola, Cliente" });
+    irA("Contacto");
+
+    expect(await screen.findByDisplayValue("Cliente de prueba")).toBeTruthy();
+    expect(campos().correo.value).toBe("cliente@losmaestros.cl");
+    expect(screen.getByText(/Completamos tu nombre y correo con los datos de tu perfil/)).toBeTruthy();
+    expect(campos().nombre.readOnly).toBe(true);
+    expect(campos().correo.readOnly).toBe(true);
+
+    // Aunque se intente cambiar, los datos de la cuenta no se modifican
+    escribir(campos().nombre, "Otra Persona");
+    escribir(campos().correo, "otro@correo.cl");
+    expect(campos().nombre.value).toBe("Cliente de prueba");
+    expect(campos().correo.value).toBe("cliente@losmaestros.cl");
+
+    escribir(campos().mensaje, "¿Tienen brocas para concreto?");
+    enviar();
+
+    expect(await screen.findByText("Consulta enviada correctamente.")).toBeTruthy();
+    const envio = llamadas.find((l) => l.method === "POST" && l.ruta === "/api/contacto");
+    expect(envio?.body).toEqual({ nombre: "Cliente de prueba", correo: "cliente@losmaestros.cl", mensaje: "¿Tienen brocas para concreto?" });
+    expect(campos().mensaje.value).toBe("");
+    expect(campos().nombre.value).toBe("Cliente de prueba");
 });

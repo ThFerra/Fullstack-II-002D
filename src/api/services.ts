@@ -79,10 +79,10 @@ export type RegistroDatos = {
   confirmarPassword: string
 }
 
+// Datos que se pueden cambiar en "Mi perfil" (el RUN y el correo quedan fijos).
 export type PerfilDatos = {
   nombre: string
   apellidos: string
-  correo: string
   telefono: string
   region: string
   comuna: string
@@ -193,9 +193,35 @@ export const carritoApi = {
 
 // ---------- Contacto (8086) ----------
 
+export type EstadoConsulta = 'PENDIENTE' | 'RESPONDIDA' | 'ARCHIVADA'
+
+export type ConsultaApi = {
+  id: number
+  nombre: string
+  correo: string
+  mensaje: string
+  estado: EstadoConsulta
+  respuesta: string | null
+  creadoEn: string
+  respondidoEn: string | null
+}
+
 export const contactoApi = {
+  // Público: cualquier visitante puede enviar un comentario; queda guardado en MySQL.
   enviar: (datos: { nombre: string; correo: string; mensaje: string }) =>
     apiFetch<{ mensaje: string; consultaId: number }>(`${API.contacto}/api/contacto`, { method: 'POST', body: datos }),
+
+  // Solo ADMIN: ver, responder, archivar y eliminar los comentarios recibidos.
+  listar: () => apiFetch<ConsultaApi[]>(`${API.contacto}/api/contacto`, { auth: true }),
+
+  responder: (id: number, respuesta: string) =>
+    apiFetch<ConsultaApi>(`${API.contacto}/api/contacto/${id}/respuesta`, { method: 'PUT', body: { respuesta }, auth: true }),
+
+  cambiarEstado: (id: number, estado: EstadoConsulta) =>
+    apiFetch<ConsultaApi>(`${API.contacto}/api/contacto/${id}/estado`, { method: 'PUT', body: { estado }, auth: true }),
+
+  eliminar: (id: number) =>
+    apiFetch<void>(`${API.contacto}/api/contacto/${id}`, { method: 'DELETE', auth: true }),
 }
 
 // ---------- Contenido / Novedades (8087) ----------

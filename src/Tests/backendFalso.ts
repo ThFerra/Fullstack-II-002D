@@ -45,6 +45,8 @@ export function crearBackendFalso(opciones: { caido?: boolean } = {}) {
         ["cliente@losmaestros.cl", { id: 2, run: "111111111", nombre: "Cliente", apellidos: "de prueba", correo: "cliente@losmaestros.cl", telefono: "+56 9 8765 4321", tipo: "Cliente", region: "Coquimbo", comuna: "La Serena", direccion: "Calle Ejemplo 456" }],
     ]);
     const carritos = new Map<string, Map<number, number>>();
+    // Comentarios del formulario de contacto, como los guarda contacto-service.
+    const consultas: Array<{ id: number; nombre: string; correo: string; mensaje: string; estado: string; respuesta: string | null; creadoEn: string; respondidoEn: string | null }> = [];
     const llamadas: Llamada[] = [];
 
     const tokens = (correo: string) => ({
@@ -95,7 +97,11 @@ export function crearBackendFalso(opciones: { caido?: boolean } = {}) {
         if (ruta === "GET /api/inventario") return responder(200, [...stock.entries()].map(([productoId, cantidad]) => ({ productoId, cantidad, stockMinimo: 5, critico: cantidad <= 5 })));
         if (ruta === "GET /api/noticias") return responder(200, [{ id: 1, titulo: "Novedad de Brocas", imagen: "/img/b.jpg", imagenAlt: "Brocas", resumen: "Nueva línea de brocas.", detalle: "Detalle de brocas.", publicada: true }]);
         if (ruta === "GET /api/regiones") return responder(200, [{ nombre: "Coquimbo", comunas: ["La Serena", "Coquimbo", "Ovalle", "Vicuña"] }, { nombre: "Tarapacá", comunas: ["Iquique", "Alto Hospicio", "Pozo Almonte"] }]);
-        if (ruta === "POST /api/contacto") return responder(201, { mensaje: "Consulta enviada correctamente.", consultaId: 1 });
+        if (ruta === "POST /api/contacto") {
+            const id = consultas.length + 1;
+            consultas.unshift({ id, nombre: String(body?.nombre), correo: String(body?.correo), mensaje: String(body?.mensaje), estado: "PENDIENTE", respuesta: null, creadoEn: "2026-12-14T10:30:00", respondidoEn: null });
+            return responder(201, { mensaje: "Consulta enviada correctamente.", consultaId: id });
+        }
         if (ruta === "POST /api/usuarios/registro") {
             const nuevo = String(body?.correo);
             if (cuentas.has(nuevo)) return error(409, "Ya existe una cuenta con ese correo. Inicia sesión o utiliza otro correo.");
@@ -110,6 +116,12 @@ export function crearBackendFalso(opciones: { caido?: boolean } = {}) {
         const soloAdmin = () => (rol === "ADMIN" ? null : error(403, "No tienes permisos para realizar esta acción."));
 
         if (ruta === "GET /api/usuarios/me") return responder(200, perfiles.get(correo));
+        if (ruta === "PUT /api/usuarios/me") {
+            // Igual que usuarios-service: cambia todo menos el RUN y el correo.
+            const actualizado = { ...perfiles.get(correo), nombre: body?.nombre, apellidos: body?.apellidos, telefono: body?.telefono, region: body?.region, comuna: body?.comuna, direccion: body?.direccion };
+            perfiles.set(correo, actualizado);
+            return responder(200, actualizado);
+        }
         if (ruta === "GET /api/carrito") return responder(200, verCarrito(correo));
         if (ruta === "DELETE /api/carrito") { carritos.delete(correo); return responder(200, verCarrito(correo)); }
         if (ruta === "POST /api/carrito/items") {
@@ -131,6 +143,29 @@ export function crearBackendFalso(opciones: { caido?: boolean } = {}) {
         }
 
         if (ruta === "GET /api/usuarios") return soloAdmin() ?? responder(200, [...perfiles.values()]);
+
+        // ----- Comentarios de contacto (solo ADMIN) -----
+        if (ruta === "GET /api/contacto") return soloAdmin() ?? responder(200, consultas);
+        const accionConsulta = pathname.match(/^\/api\/contacto\/(\d+)(\/respuesta|\/estado)?$/);
+        if (accionConsulta) {
+            const denegado = soloAdmin();
+            if (denegado) return denegado;
+            const consulta = consultas.find((c) => c.id === Number(accionConsulta[1]));
+            if (!consulta) return error(404, "No existe la consulta.");
+            if (method === "PUT" && accionConsulta[2] === "/respuesta") {
+                if (consulta.estado === "ARCHIVADA") return error(400, "No se puede responder una consulta archivada.");
+                Object.assign(consulta, { respuesta: String(body?.respuesta), estado: "RESPONDIDA", respondidoEn: "2026-12-14T11:00:00" });
+                return responder(200, consulta);
+            }
+            if (method === "PUT" && accionConsulta[2] === "/estado") {
+                consulta.estado = String(body?.estado);
+                return responder(200, consulta);
+            }
+            if (method === "DELETE" && !accionConsulta[2]) {
+                consultas.splice(consultas.indexOf(consulta), 1);
+                return responder(204);
+            }
+        }
         if (ruta === "POST /api/productos") {
             const denegado = soloAdmin();
             if (denegado) return denegado;
@@ -143,5 +178,5 @@ export function crearBackendFalso(opciones: { caido?: boolean } = {}) {
         return error(404, `Ruta no simulada: ${ruta}`);
     });
 
-    return { fetchMock, llamadas, stock, cuentas };
+    return { fetchMock, llamadas, stock, cuentas, consultas };
 }

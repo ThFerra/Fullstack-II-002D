@@ -172,3 +172,33 @@ body { color: var(--legacy-text); }
 .benefits-list li { color: var(--legacy-text); }
 .benefits-list li::before { color: var(--legacy-teal); }
 .stock-line { color: var(--legacy-muted); }
+/* ---------- Panel Admin: comentarios de clientes (formulario de contacto) ---------- */
+.admin-comentarios { margin-top: 1.5rem; }
+.comentarios-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; }
+.comentarios-contador { margin-left: .4rem; font-size: .75rem; vertical-align: middle; color: #fff; background: var(--legacy-primary); }
+.comentarios-filtros { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1rem 0; }
+.comentarios-vacio { color: var(--legacy-muted); margin: .5rem 0 0; }
+.comentarios-lista { display: grid; gap: .9rem; }
+.comentario { padding: 1rem 1.1rem; color: var(--legacy-text); background: #f7f8f5; border: 1px solid var(--legacy-border); border-left: 4px solid var(--legacy-primary); border-radius: 12px; }
+.comentario-respondida { border-left-color: var(--legacy-teal); }
+.comentario-archivada { border-left-color: var(--legacy-border); opacity: .75; }
+.comentario-header { display: flex; justify-content: space-between; align-items: flex-start; gap: .75rem; }
+.comentario-header strong { color: var(--legacy-navy); }
+.comentario-header a { color: var(--legacy-teal); word-break: break-all; }
+.comentario-fecha { font-size: .85rem; color: var(--legacy-muted); }
+.comentario-mensaje { margin: .6rem 0; white-space: pre-wrap; }
+.comentario-respuesta { margin-bottom: .6rem; padding: .6rem .8rem; background: #fff; border: 1px dashed var(--legacy-border); border-radius: 8px; }
+.comentario-form { display: grid; gap: .4rem; }
+.comentario-form label { font-weight: 600; color: var(--legacy-navy); }
+.comentario-form textarea { width: 100%; padding: .5rem .7rem; border: 1px solid var(--legacy-border); border-radius: 8px; }
+.comentario-form textarea[aria-invalid="true"] { border-color: #c0392b; }
+.campo-error { color: #c0392b; }
+.comentario-confirmar { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .4rem; color: var(--legacy-text); }
+.estado-pendiente { color: #fff; background: var(--legacy-primary); }
+.estado-respondida { color: #fff; background: var(--legacy-teal); }
+.estado-archivada { color: var(--legacy-text); background: var(--legacy-border); }
+
+/* Aviso del formulario de contacto cuando los datos vienen del perfil */
+.form-box input.input-solo-lectura { color: var(--legacy-text); background: #eef0ec; border-style: dashed; cursor: not-allowed; }
+.form-box input.input-solo-lectura:focus { box-shadow: none; border-color: var(--legacy-border); }
+.form-hint { margin: 0; padding: .55rem .8rem; font-size: .9rem; color: var(--legacy-navy); background: #eef7f5; border-left: 3px solid var(--legacy-teal); border-radius: 6px; }
